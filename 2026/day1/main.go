@@ -13,17 +13,12 @@ const (
 	inputFile = "input.txt"
 )
 
-func main() {
-	part1()
-	part2()
-}
-
 type item struct {
 	id    int
 	count int
 }
 
-func part1() {
+func main() {
 	inventory := map[int]int{}
 
 	f, err := os.Open(inputFile)
@@ -64,9 +59,9 @@ func part1() {
 	})
 
 	ln := len(items)
-	total := items[ln-1].id * items[ln-2].id * items[ln-3].id
-	fmt.Println("total = ", total)
-}
+	min := items[ln-1].id * items[ln-2].id * items[ln-3].id
+	max := items[0].id * items[1].id * items[2].id
 
-func part2() {
+	fmt.Println("min = ", min)
+	fmt.Println("max = ", max)
 }
