@@ -29,22 +29,25 @@ func main() {
 
 	total := 0
 	for y := 0; y < len(board); y++ {
-		for x := 0; x < len(board[y]); x++ {
+		for x := 0; x < len(board[0]); x++ {
 			if board[y][x] == '#' {
 				// top-left corner found
+				for i := x + 1; i < len(board[0]); i++ {
+					for j := y; j < len(board); j++ {
+						if board[j][i] == '#' {
+							// top-right corner found
+							dx := i - x
+							dy := j - y
 
-				for i := x + 1; i < len(board[y]); i++ {
-					if x == len(board[y]) {
-						break
-					}
+							x1 := i - dy
+							y1 := j + dx
 
-					if board[y][i] == '#' {
-						// top-right corner found
-						d := i - x
+							x2 := x1 - dx
+							y2 := y1 - dy
 
-						if y+d < len(board) &&
-							board[y+d][x] == '#' && board[y+d][i] == '#' {
-							total++
+							if tree(board, y1, x1) && tree(board, y2, x2) {
+								total++
+							}
 						}
 					}
 				}
@@ -53,5 +56,14 @@ func main() {
 	}
 
 	fmt.Println(total)
+}
 
+func tree(board [][]byte, y, x int) bool {
+	if len(board) <= y || y < 0 {
+		return false
+	}
+	if len(board[0]) <= x || x < 0 {
+		return false
+	}
+	return board[y][x] == '#'
 }
