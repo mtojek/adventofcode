@@ -2,11 +2,10 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"fmt"
 	"log"
 	"os"
-	"strconv"
-	"strings"
 )
 
 const (
@@ -20,53 +19,60 @@ func main() {
 	}
 	defer f.Close()
 
-	total := 0
-
+	var rows [][]byte
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
 		row := scanner.Text()
-		barcode := []byte(row)
-
-		total += instruction(barcode)
+		rows = append(rows, []byte(row))
 	}
 
-	fmt.Println(total)
+	part1(rows)
+	part2(rows)
+}
+
+func part1(rows [][]byte) {
+	total := 0
+	for _, barcode := range rows {
+		split := instruction(barcode)
+		fmt.Println(split)
+		total += split
+	}
+	fmt.Println("part1 = ", total)
+}
+
+func part2(rows [][]byte) {
+	oneRow := bytes.Join(rows, []byte{})
+	total := instruction(oneRow)
+	fmt.Println("part2 = ", total)
 }
 
 func instruction(barcode []byte) int {
-	pattern := 0
-	for {
-		codes, ok := printer(pattern)
-		if ok {
-			if match(barcode, codes) {
-				return len(codes)
+	split := 1
+	for split <= len(barcode) {
+		if check(barcode, split) {
+			return split
+		}
+		split++
+	}
+	panic("developer error")
+}
+
+func check(barcode []byte, split int) bool {
+	for i := 0; i < split; i++ {
+		var c byte = '?'
+		for j := 0; j < len(barcode); j += split {
+			if j+i == len(barcode) {
+				return true
 			}
-		}
-		pattern++
-	}
-}
 
-var repl = strings.NewReplacer("1", "r", "2", "o", "3", "y", "4", "g", "5", "b", "6", "v")
-
-func printer(pattern int) ([]byte, bool) {
-	r := strconv.FormatInt(int64(pattern), 7)
-	if strings.Contains(r, "0") {
-		return nil, false
-	}
-	return []byte(repl.Replace(r)), true
-}
-
-func match(barcode, codes []byte) bool {
-	i := 0
-	for _, b := range barcode {
-		if b == codes[i] || b == '?' {
-			i++
-		} else {
-			return false
-		}
-
-		if i == len(codes) {
-			i = 0
+			b := barcode[j+i]
+			if c == '?' && b != '?' {
+				c = b
+			} else if c != '?' && b == '?' {
+				continue
+			} else if c != '?' && b != c {
+				return false
+			}
 		}
 	}
 	return true
