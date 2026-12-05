@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"strconv"
 )
@@ -13,6 +14,11 @@ const (
 )
 
 func main() {
+	part1()
+	part2()
+}
+
+func part1() {
 	sButtons, err := os.ReadFile(inputFile)
 	if err != nil {
 		log.Fatal(err)
@@ -44,6 +50,56 @@ func main() {
 		total += u
 	}
 	fmt.Println(total)
+}
+
+func part2() {
+	sButtons, err := os.ReadFile(inputFile)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	bButtons := bytes.Split(sButtons, []byte(" "))
+
+	var buttons [][]byte
+	for _, b := range bButtons {
+		bb := b[1 : len(b)-1]
+		buttons = append(buttons, bb)
+	}
+
+	uniq := map[int]bool{0: true}
+
+	for {
+		nextUniq := pressNext(buttons, uniq)
+		if len(nextUniq) == len(uniq) {
+			break
+		}
+		uniq = maps.Clone(nextUniq)
+	}
+
+	var total int
+	for u := range uniq {
+		total += u
+	}
+	fmt.Println(total)
+}
+
+func pressNext(buttons [][]byte, result map[int]bool) map[int]bool {
+	nextUniq := maps.Clone(result)
+	for r := range result {
+		for _, b := range buttons {
+			nextUniq[runInstructionV2(b, r)] = true
+		}
+	}
+	return nextUniq
+}
+
+func runInstructionV2(instruction []byte, result int) int {
+	oldResult := result
+	result = runInstruction(instruction, result)
+	if result > 9999 {
+		return oldResult
+	}
+	return result
 }
 
 func runInstruction(instruction []byte, result int) int {
