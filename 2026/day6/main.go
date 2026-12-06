@@ -25,6 +25,8 @@ func main() {
 	nodes := map[int]bool{}
 	neighbours := map[int][]int{}
 
+	maxID := 0
+
 	scanner := bufio.NewScanner(f)
 	for scanner.Scan() {
 		row := scanner.Text()
@@ -36,6 +38,10 @@ func main() {
 		}
 		nodes[id] = true
 
+		if id > maxID {
+			maxID = id
+		}
+
 		p := strings.Split(r[1], ",")
 		for _, pp := range p {
 			ppp, err := strconv.Atoi(pp)
@@ -43,6 +49,10 @@ func main() {
 				log.Fatal(err)
 			}
 			nodes[ppp] = true
+
+			if ppp > maxID {
+				maxID = id
+			}
 
 			link(neighbours, id, ppp)
 		}
@@ -70,6 +80,66 @@ func main() {
 			fmt.Println("center:", id)
 		}
 	}
+
+	// part 2
+	da := bfs(neighbours, c[0])
+
+	// Find an adjacent corner.
+	var cornerB int
+	for _, corner := range c {
+		if da[corner] == d-1 {
+			cornerB = corner
+			break
+		}
+	}
+
+	db := bfs(neighbours, cornerB)
+
+	// Calculate local coordinates
+	coords := func(id int) (int, int) {
+		x := (da[id] - db[id] + d - 1) / 2
+		y := da[id] - x
+		return x, y
+	}
+
+	// 8 orientations
+	for v := 0; v < 8; v++ {
+		x1, y1 := coords(1)
+		x2, y2 := coords(2)
+		x3, y3 := coords(3)
+
+		x1, y1 = transform(x1, y1, d, v)
+		x2, y2 = transform(x2, y2, d, v)
+		x3, y3 = transform(x3, y3, d, v)
+
+		// Calculate translation to land in (47,30)
+		dx := 47 - x1
+		dy := 30 - y1
+
+		if x2+dx != 29 || y2+dy != 59 {
+			continue
+		}
+		if x3+dx != 56 || y3+dy != 35 {
+			continue
+		}
+
+		// Final
+		x, y := coords(maxID)
+		x, y = transform(x, y, d, v)
+
+		fmt.Printf("result: %d,%d\n", x+dx, y+dy)
+		return
+	}
+}
+
+func transform(x, y, d, variant int) (int, int) {
+	if variant >= 4 { // flip
+		x = d - 1 - x
+	}
+	for i := 0; i < variant%4; i++ { // rotate
+		x, y = d-1-y, x
+	}
+	return x, y
 }
 
 func bfs(neighbours map[int][]int, start int) map[int]int {
