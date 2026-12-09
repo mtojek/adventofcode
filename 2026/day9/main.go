@@ -31,9 +31,6 @@ var directions = [][2]int{
 
 type tile struct {
 	options map[byte]bool
-
-	winner byte
-	locked bool
 }
 
 func main() {
@@ -55,7 +52,7 @@ func main() {
 func rebuild(board [][]byte) {
 	var tiles [][]tile
 
-	// prepare tiles option board
+	// Prepare tiles option board.
 	for _, row := range board {
 		tileRow := make([]tile, len(row))
 
@@ -63,8 +60,6 @@ func rebuild(board [][]byte) {
 			if row[i] != '.' {
 				tileRow[i] = tile{
 					options: map[byte]bool{row[i]: true},
-					winner:  row[i],
-					locked:  true,
 				}
 			} else {
 				tileRow[i] = tile{
@@ -83,20 +78,75 @@ func rebuild(board [][]byte) {
 		tiles = append(tiles, tileRow)
 	}
 
-	// iterate through tiles
+	solution := solve(tiles)
+	if solution == nil {
+		log.Fatal("No solution found")
+	}
+
+	// Copy the solution back to the board.
+	for y := range solution {
+		for x := range solution[y] {
+			for option := range solution[y][x].options {
+				board[y][x] = option
+			}
+		}
+	}
+}
+
+func solve(tiles [][]tile) [][]tile {
+	// impossible option
+	if !propagate(tiles) {
+		return nil
+	}
+
+	// reject prematurely closed circuits
+	if hasPrematureLoop(tiles) {
+		return nil
+	}
+
+	// find a tile with the fewest remaining options
+	bx, by, minOptions := -1, -1, 7
+
+	for y, row := range tiles {
+		for x, t := range row {
+			n := len(t.options)
+
+			if n > 1 && n < minOptions {
+				bx = x
+				by = y
+				minOptions = n
+			}
+		}
+	}
+
+	// all tiles are resolved!
+	if bx == -1 {
+		return tiles
+	}
+
+	// try each remaining option.
+	for option := range tiles[by][bx].options {
+		next := cloneTiles(tiles)
+		next[by][bx].options = map[byte]bool{option: true}
+
+		if result := solve(next); result != nil {
+			return result
+		}
+	}
+
+	return nil
+}
+
+func propagate(tiles [][]tile) bool {
 	changed := true
+
 	for changed {
 		changed = false
 
-		for y := 0; y < len(tiles); y++ {
-			for x := 0; x < len(tiles[y]); x++ {
+		for y := range tiles {
+			for x := range tiles[y] {
 				t := &tiles[y][x]
 
-				if t.locked {
-					continue
-				}
-
-				// eliminate impossible options
 				for option := range t.options {
 					if !isPossible(tiles, x, y, option) {
 						delete(t.options, option)
@@ -104,17 +154,14 @@ func rebuild(board [][]byte) {
 					}
 				}
 
-				// lock tile if only one option remains
-				if len(t.options) == 1 {
-					for option := range t.options {
-						t.winner = option
-						t.locked = true
-						board[y][x] = option
-					}
+				if len(t.options) == 0 {
+					return false
 				}
 			}
 		}
 	}
+
+	return true
 }
 
 func isPossible(tiles [][]tile, x, y int, option byte) bool {
@@ -152,6 +199,97 @@ func isPossible(tiles [][]tile, x, y int, option byte) bool {
 	return true
 }
 
+func hasPrematureLoop(tiles [][]tile) bool {
+	// ccount all non-obstruction tiles
+	total := 0
+
+	for _, row := range tiles {
+		for _, t := range row {
+			if !t.options['#'] {
+				total++
+			}
+		}
+	}
+
+	seen := map[[2]int]bool{}
+
+	for y, row := range tiles {
+		for x, t := range row {
+			p := [2]int{x, y}
+
+			if t.options['#'] || seen[p] {
+				continue
+			}
+
+			// explore the connected component using DFS
+			stack := [][2]int{p}
+			seen[p] = true
+
+			size, degreeSum := 0, 0
+
+			for len(stack) > 0 {
+				p = stack[len(stack)-1]
+				stack = stack[:len(stack)-1]
+
+				size++
+
+				for dir, delta := range directions {
+					if !hasGuaranteedConnection(tiles[p[1]][p[0]], dir) {
+						continue
+					}
+
+					degreeSum++
+
+					n := [2]int{
+						p[0] + delta[0],
+						p[1] + delta[1],
+					}
+
+					if !seen[n] {
+						seen[n] = true
+						stack = append(stack, n)
+					}
+				}
+			}
+
+			// closed loop must contain every trace
+			if degreeSum == 2*size && size < total {
+				return true
+			}
+		}
+	}
+
+	return false
+}
+
+func hasGuaranteedConnection(t tile, dir int) bool {
+	for option := range t.options {
+		if !connections[option][dir] {
+			return false
+		}
+	}
+
+	return len(t.options) > 0
+}
+
+func cloneTiles(tiles [][]tile) [][]tile {
+	result := make([][]tile, len(tiles))
+
+	for y, row := range tiles {
+		result[y] = make([]tile, len(row))
+
+		for x, t := range row {
+			result[y][x].options = make(map[byte]bool)
+
+			for option := range t.options {
+				result[y][x].options[option] = true
+			}
+		}
+	}
+
+	return result
+}
+
 func printTime(board [][]byte) int {
 	costs := map[byte]int{
 		'|': 2,
@@ -163,6 +301,7 @@ func printTime(board [][]byte) int {
 	}
 
 	total := 0
+
 	for y, row := range board {
 		for x, c := range row {
 			total += costs[c] * (1 + y + 1000*x)
